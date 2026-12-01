@@ -86,6 +86,7 @@ source ~/.zshrc
 ### Frontend design and review
 
 - Use `frontend-design` to build a new interface or explore a new visual direction for an existing one.
+- Use `ui-ux-review` to review a project or check a UI change before shipping. The skill uses *Refactoring UI* and Nielsen's usability heuristics to assess visible hierarchy, behavior, and shared design patterns. A review returns prioritized findings. Ask for fixes when you want edits.
 
 ### Shared skills on a VPS
 

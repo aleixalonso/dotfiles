@@ -21,6 +21,7 @@ These skills are vendored into this repository. `install.sh` links them but does
 | `writing-clearly-and-concisely` | `obra/the-elements-of-style` | `skills/writing-clearly-and-concisely` |
 | `espanol-natural` | `santiagocardonao/espanol-natural` | repository root (`SKILL.md` and `LICENSE`) |
 | `oma-translation` | `first-fluke/oh-my-agent` | `.agents/skills/oma-translation` and selected files from `.agents/skills/_shared` |
+| `ui-ux-review` | local only | Based on *Refactoring UI* and Nielsen's usability heuristics |
 
 Last synced revisions:
 
