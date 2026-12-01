@@ -9,6 +9,7 @@ These skills are vendored into this repository. `install.sh` links them but does
 | `codebase-design` | `mattpocock/skills` | `skills/engineering/codebase-design` |
 | `domain-modeling` | `mattpocock/skills` | `skills/engineering/domain-modeling` |
 | `find-skills` | `vercel-labs/skills` | `skills/find-skills` |
+| `frontend-design` | `anthropics/skills` | `skills/frontend-design` |
 | `grill-me` | `mattpocock/skills` | `skills/productivity/grill-me` |
 | `grill-with-docs` | `mattpocock/skills` | `skills/engineering/grill-with-docs` |
 | `grilling` | `mattpocock/skills` | `skills/productivity/grilling` |
@@ -25,11 +26,13 @@ Last synced revisions:
 
 - `mattpocock/skills` at `6f7f7831a625f040a8e06a0e7954826b87ce775a` (2026-11-25, package v1.3.2)
 - `vercel-labs/skills` at `13e4063a1cf913f5606d57d42ab83a86f5001e04` (2026-10-09)
+- `anthropics/skills` at `e4bb5d960d87126ff3b3a8af1a104b7db67560ba` (2026-11-16)
 - `obra/the-elements-of-style` at `05fc4f0d2b97b7c042dd9949ad658568e4a1324e` (2026-08-12)
 - `santiagocardonao/espanol-natural` at `043d7cf10c93f21350cf650f36b0aa5614cfa480` (2026-11-26)
 - `first-fluke/oh-my-agent` at `1e4e1d71a2871d665f4e5876cff476fe372c8584` (2026-11-26)
 
 `mattpocock/skills` and `vercel-labs/skills` are MIT licensed. `obra/the-elements-of-style` identifies the Strunk reference as public domain.
+Anthropic's `frontend-design` skill includes its Apache 2.0 license in `LICENSE.txt`.
 
 ## Updating
 
@@ -41,6 +44,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 git clone --depth 1 https://github.com/mattpocock/skills.git "$tmp/mattpocock"
 git clone --depth 1 https://github.com/vercel-labs/skills.git "$tmp/vercel-labs"
+git clone --depth 1 https://github.com/anthropics/skills.git "$tmp/anthropics"
 git clone --depth 1 https://github.com/obra/the-elements-of-style.git "$tmp/the-elements-of-style"
 
 rsync -a --delete "$tmp/mattpocock/skills/engineering/codebase-design/" agents/skills/codebase-design/
@@ -53,6 +57,7 @@ rsync -a --delete "$tmp/mattpocock/skills/engineering/code-review/" agents/skill
 rsync -a --delete "$tmp/mattpocock/skills/engineering/implement/" agents/skills/implement/
 rsync -a --delete "$tmp/mattpocock/skills/engineering/tdd/" agents/skills/tdd/
 rsync -a --delete "$tmp/vercel-labs/skills/find-skills/" agents/skills/find-skills/
+rsync -a --delete "$tmp/anthropics/skills/frontend-design/" agents/skills/frontend-design/
 rsync -a --delete "$tmp/the-elements-of-style/skills/writing-clearly-and-concisely/" agents/skills/writing-clearly-and-concisely/
 
 git diff -- agents/skills

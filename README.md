@@ -83,6 +83,10 @@ source ~/.zshrc
 
 ## Agent integrations
 
+### Frontend design and review
+
+- Use `frontend-design` to build a new interface or explore a new visual direction for an existing one.
+
 ### Shared skills on a VPS
 
 Run these commands as the user that runs Hermes, Codex CLI, or OpenCode:
