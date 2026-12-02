@@ -26,7 +26,7 @@ One row per repository in this workspace. An unknown cell is filled the first ti
 
 ## Workspace tooling
 
-`dothelp ws` has the reference. Inside a workspace:
+`dothelp workspaces` has the reference. Inside a workspace:
 
 - Free: `wsstatus`, `wsdoctor`, `wsown`, `wsadr`, `wslock`, `wsunlock`.
 - `wsadd` only once the repository is written into `WORKSPACE.md` and the reason into `STATUS.md`.
