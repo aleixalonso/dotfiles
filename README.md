@@ -267,7 +267,7 @@ wsgo
 
 ### Command discovery
 
-- `dothelp` → list the custom Git aliases, shell functions, and utilities documented in this README
+- `dothelp` → list the custom Git aliases, shell functions, and utilities documented in this README, wrapping descriptions to the current terminal width
 - `dothelp <query>` → filter the command catalog by command, category, or description
 - `dothelp --pick` → browse the command catalog interactively with `fzf`
 

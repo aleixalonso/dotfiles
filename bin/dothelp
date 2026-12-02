@@ -51,11 +51,14 @@ command_catalog() {
 }
 
 format_catalog() {
-  local width
+  local size width
 
-  width="$(tput cols 2>/dev/null || printf '100')"
-  (( width > 120 )) && width=120
-  (( width < 60 )) && width=60
+  if [[ -t 1 ]] && { size="$(stty size <&3 2>/dev/null)"; } 3>&1; then
+    width="${size##* }"
+  fi
+  if [[ ! ${width:-} =~ ^[1-9][0-9]*$ ]]; then
+    width="$(tput cols 2>/dev/null || printf '100')"
+  fi
 
   awk -F '\t' -v width="$width" '
     {
@@ -67,10 +70,13 @@ format_catalog() {
       }
     }
     END {
-      if (command_width > width - 28) {
-        command_width = width - 28
+      if (command_width > width - 32) {
+        command_width = width - 32
       }
-      description_width = width - command_width - 6
+      if (command_width < 0) {
+        command_width = 0
+      }
+      description_width = width - command_width - 4
 
       for (row = 1; row <= NR; row++) {
         if (category[row] != previous_category) {
