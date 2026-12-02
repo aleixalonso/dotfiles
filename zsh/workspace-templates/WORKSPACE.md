@@ -1,17 +1,27 @@
 # Workspace: {{WORKSPACE_NAME}}
 
-## Goal
+## Objective
 
-Describe the epic outcome.
+`<fill>`: the outcome this epic produces, in one sentence.
 
 ## Scope
 
-- Define the included child tasks.
+- `<fill>`: work included in this epic.
 
 ## Non-goals
 
-- Define explicit exclusions.
+- `<fill>`: work explicitly excluded.
 
 ## Acceptance criteria
 
-- Define observable completion criteria.
+- `<fill>`: observable condition that marks the epic done.
+
+## Repositories
+
+| repository | branch | purpose |
+|---|---|---|
+| `<repo>` | `<branch>` | `<fill>` |
+
+## Out of scope
+
+`<fill>`: name the system, repository or change this workspace must not touch.
