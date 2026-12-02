@@ -219,7 +219,20 @@ gwrm
 - `wsstatus` → show a workspace summary followed by detailed Git status for repositories with changes
 - `wsst` → shorthand for `wsstatus`
 
-Each workspace includes `AGENTS.md`, `WORKSPACE.md`, `DECISIONS.md`, and `STATUS.md`, rendered from `zsh/workspace-templates/`. Launch the coding agent from the workspace root so it reads the shared instructions and can access every repository. The generated instructions tell the agent to maintain material decisions and verified progress without logging routine activity.
+`wsnew` renders the workspace context from `zsh/workspace-templates/`. The files split into a small always-loaded contract and an indexed knowledge base:
+
+| file | role | read |
+|---|---|---|
+| `STATUS.md` | mutable head: current state, next step, blockers, ownership, verification | every session |
+| `AGENTS.md` | contract: load order, per-repository commands, invariants, repository map | every session |
+| `WORKSPACE.md` | objective, scope, non-goals, acceptance criteria, repository table | when starting, or when the scope of a change is in question |
+| `DECISIONS.md` | one line per decision, indexing `adr/` | when a decision is in play |
+| `kb/index.md` | index of the `kb/` pages | before searching the knowledge base |
+| `kb/gotchas.md`, `kb/_inbox.md` | failures already paid for; raw capture | at most one page per question |
+
+`adr/` and `kb/` are created on demand: `adr/` keeps one immutable record per decision (context, options, decision, consequences), and `kb/` keeps indexed pages under a line budget so the files read every session stay small. Launch the coding agent from the workspace root so it reads the contract and can reach every repository.
+
+`STATUS.md` carries the ownership table (which repository and paths each owner may change, dependency and lockfiles included) and the verification table (check, command, last green date), so a second session knows what it may touch and how to prove a change still works.
 
 Example workspace flow from a directory containing multiple repositories:
 
