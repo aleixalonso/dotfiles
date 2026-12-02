@@ -24,6 +24,15 @@ One row per repository in this workspace. An unknown cell is filled the first ti
 - No `kb/` page exceeds 150 lines, `AGENTS.md` 100, `kb/index.md` 40.
 - Run git from the repository directory, never from the workspace root: the root is not a repository, and git there acts on the parent project instead of the repository you meant.
 
+## Workspace tooling
+
+The command reference lives in `README.md` and is reachable with `dothelp ws`. What follows is the part that binds you.
+
+- Always allowed: `wsstatus` to see what is going on, `wsdoctor` to diagnose, `wsown` to read the ownership table before touching a file and to set an owner when you take a repository, `wsadr` to record a decision, `wslock` and `wsunlock` to claim or release the workspace.
+- Record every decision with `wsadr`, never by hand: it allocates the number and appends the row in `DECISIONS.md`, and a hand-written file bypasses both.
+- Add a repository only as the mechanical step of a scope change you have already written down: write the repository into `WORKSPACE.md` and the reason into `STATUS.md` first, then run `wsadd <repo> <branch>`, which appends the matching `## Repositories` row itself. Adding a repository without recording the scope change first is forbidden — `WORKSPACE.md` is the scope, and silent scope creep is the failure this guards against.
+- Never run `wsnew` or `wsgo`. They change which epic you are in, and scope changes are written down before they are executed; the workspace is the boundary, and an agent that leaves it is working on something nobody asked for.
+
 ## Repository map
 
 | repository | what lives there |
