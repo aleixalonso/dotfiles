@@ -851,11 +851,15 @@ _workspace_record_repo() {
       return 0
     fi
 
-    awk -v row="$row" '
+    awk -F '|' -v row="$row" '
       FNR == NR {
         if (/^## Repositories$/) { counting=1; found=1; next }
         if (counting && /^## /) counting=0
-        if (counting && /^\|/) last_row=FNR
+        if (counting && /^\|/) {
+          last_row=FNR
+          name=$2; gsub(/^[[:space:]`]+|[[:space:]`]+$/, "", name)
+          if (name != "repository" && name !~ /^-+$/) data_count++
+        }
         next
       }
       /^## Repositories$/ { section=1; print; next }
@@ -868,6 +872,10 @@ _workspace_record_repo() {
           print ""
         }
         section=0
+      }
+      section && /^\|/ {
+        name=$2; gsub(/^[[:space:]`]+|[[:space:]`]+$/, "", name)
+        if (data_count == 1 && name ~ /^<.*>$/) { print row; next }
       }
       { print }
       section && FNR == last_row { print row }
