@@ -26,12 +26,12 @@ One row per repository in this workspace. An unknown cell is filled the first ti
 
 ## Workspace tooling
 
-The command reference lives in `README.md` and is reachable with `dothelp ws`. What follows is the part that binds you.
+`dothelp ws` has the reference. Inside a workspace:
 
-- Always allowed: `wsstatus` to see what is going on, `wsdoctor` to diagnose, `wsown` to read the ownership table before touching a file and to set an owner when you take a repository, `wsadr` to record a decision, `wslock` and `wsunlock` to claim or release the workspace.
-- Record every decision with `wsadr`, never by hand: it allocates the number and appends the row in `DECISIONS.md`, and a hand-written file bypasses both.
-- Add a repository only as the mechanical step of a scope change you have already written down: write the repository into `WORKSPACE.md` and the reason into `STATUS.md` first, then run `wsadd <repo> <branch>`, which appends the matching `## Repositories` row itself. Adding a repository without recording the scope change first is forbidden — `WORKSPACE.md` is the scope, and silent scope creep is the failure this guards against.
-- Never run `wsnew` or `wsgo`. They change which epic you are in, and scope changes are written down before they are executed; the workspace is the boundary, and an agent that leaves it is working on something nobody asked for.
+- Free: `wsstatus`, `wsdoctor`, `wsown`, `wsadr`, `wslock`, `wsunlock`.
+- `wsadd` only once the repository is written into `WORKSPACE.md` and the reason into `STATUS.md`.
+- Never `wsnew` or `wsgo`: they leave this epic.
+- Decisions go through `wsadr`; never write an `adr/` file by hand.
 
 ## Repository map
 
