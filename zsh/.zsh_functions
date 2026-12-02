@@ -589,8 +589,8 @@ _workspace_root() {
 }
 
 _workspace_value() {
-  local workspace_root="$1"
-  local key="$2"
+  local workspace_root="${1:-}"
+  local key="${2:-}"
 
   awk -F '\t' -v key="$key" '$1 == key { print $2; exit }' "$workspace_root/.workspace"
 }
@@ -617,7 +617,7 @@ _workspace_project_root() {
 }
 
 _workspace_repo_list() {
-  local project_root="$1"
+  local project_root="${1:-}"
   local dir repo_root
 
   for dir in "$project_root"/*(/N); do
@@ -629,7 +629,7 @@ _workspace_repo_list() {
 }
 
 _workspace_repo_pick() {
-  local project_root="$1"
+  local project_root="${1:-}"
   local repos selection
 
   repos="$(_workspace_repo_list "$project_root")"
@@ -661,9 +661,9 @@ _workspace_template_dir() {
 }
 
 _workspace_render_template() {
-  local source="$1"
-  local target="$2"
-  local workspace_name="$3"
+  local source="${1:-}"
+  local target="${2:-}"
+  local workspace_name="${3:-}"
   local line
 
   while IFS= read -r line || [[ -n "$line" ]]; do
@@ -672,7 +672,7 @@ _workspace_render_template() {
 }
 
 wsnew() {
-  local workspace_name="$1"
+  local workspace_name="${1:-}"
   local project_root workspace_root template_dir template
 
   if [[ -z "$workspace_name" || "$workspace_name" == */* ]]; then
@@ -711,10 +711,10 @@ wsnew() {
 }
 
 wsadd() {
-  local repo_name="$1"
-  local branch="$2"
+  local repo_name="${1:-}"
+  local branch="${2:-}"
   local base="${3:-main}"
-  local workspace_root project_root source_root worktree_path setup_status
+  local workspace_root project_root source_root worktree_path setup_status record_status=0
 
   workspace_root="$(_workspace_root)" || {
     echo "wsadd must be run from inside a workspace" >&2
@@ -753,11 +753,17 @@ wsadd() {
 
   _gworktree_create "$source_root" "$worktree_path" "$branch" "$base"
   setup_status=$?
-  return "$setup_status"
+  if [[ -d "$worktree_path" ]]; then
+    _workspace_record_repo "$workspace_root" "$repo_name" "$branch"
+    record_status=$?
+  fi
+  (( setup_status == 0 )) || return "$setup_status"
+  (( record_status == 0 )) || return "$record_status"
+  return 0
 }
 
 _workspace_list() {
-  local project_root="$1"
+  local project_root="${1:-}"
   local dir
 
   for dir in "$project_root"/workspaces/*(/N); do
@@ -782,7 +788,7 @@ wslist() {
 }
 
 wsgo() {
-  local query="$1"
+  local query="${1:-}"
   local project_root workspaces selection workspace_path
 
   project_root="$(_workspace_project_root)" || {
@@ -816,7 +822,7 @@ wsgo() {
 }
 
 _workspace_table() {
-  local file="$1" section="$2"
+  local file="${1:-}" section="${2:-}"
   [[ -f "$file" ]] || return 1
   awk -v section="$section" '
     $0 == "## " section { found=1; next }
@@ -826,8 +832,70 @@ _workspace_table() {
   ' "$file"
 }
 
+_workspace_record_repo() {
+  local workspace_root="${1:-}" repo="${2:-}" branch="${3:-}"
+  local file="$workspace_root/WORKSPACE.md" tmp="$workspace_root/WORKSPACE.md.tmp.$$"
+  local row="| $repo | $branch | <fill> |"
+
+  if [[ -f "$file" ]]; then
+    if awk -F '|' -v repo="$repo" '
+      /^## Repositories$/ { section=1; next }
+      section && /^## / { exit }
+      section && /^\|/ {
+        name=$2
+        gsub(/^[[:space:]`]+|[[:space:]`]+$/, "", name)
+        if (name == repo) found=1
+      }
+      END { exit !found }
+    ' "$file"; then
+      return 0
+    fi
+
+    awk -v row="$row" '
+      FNR == NR {
+        if (/^## Repositories$/) { counting=1; found=1; next }
+        if (counting && /^## /) counting=0
+        if (counting && /^\|/) last_row=FNR
+        next
+      }
+      /^## Repositories$/ { section=1; print; next }
+      section && /^## / {
+        if (!last_row) {
+          print ""
+          print "| repository | branch | purpose |"
+          print "|---|---|---|"
+          print row
+          print ""
+        }
+        section=0
+      }
+      { print }
+      section && FNR == last_row { print row }
+      END {
+        if (!found) {
+          print ""
+          print "## Repositories"
+          print ""
+          print "| repository | branch | purpose |"
+          print "|---|---|---|"
+          print row
+        } else if (section && !last_row) {
+          print ""
+          print "| repository | branch | purpose |"
+          print "|---|---|---|"
+          print row
+        }
+      }
+    ' "$file" "$file" > "$tmp" || { rm -f "$tmp"; return 1; }
+  else
+    printf '## Repositories\n\n| repository | branch | purpose |\n|---|---|---|\n%s\n' "$row" > "$tmp" || return 1
+  fi
+  mv "$tmp" "$file" || return 1
+  printf '%s\n' "$row"
+}
+
 _workspace_owner() {
-  local file="$1" repo="$2"
+  local file="${1:-}" repo="${2:-}"
   [[ -f "$file" ]] || return
   _workspace_table "$file" Ownership | awk -F '|' -v repo="$repo" '
     { name=$2; owner=$3; gsub(/^[[:space:]`]+|[[:space:]`]+$/, "", name); gsub(/^[[:space:]`]+|[[:space:]`]+$/, "", owner); if (name == repo) { print owner; exit } }
@@ -835,7 +903,7 @@ _workspace_owner() {
 }
 
 _workspace_repos() {
-  local workspace_root="$1" dir repo_root
+  local workspace_root="${1:-}" dir repo_root
   for dir in "$workspace_root"/*(/N); do
     repo_root="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" || continue
     [[ "${repo_root:A}" == "${dir:A}" ]] || continue
@@ -844,7 +912,7 @@ _workspace_repos() {
 }
 
 _workspace_lock() {
-  local dir="$1"
+  local dir="${1:-}"
   git -C "$dir" worktree list --porcelain | awk -v path="${dir:A}" '
     /^worktree / { current=(substr($0, 10) == path) }
     current && /^locked([[:space:]]|$)/ { print; exit }
@@ -852,7 +920,7 @@ _workspace_lock() {
 }
 
 wsown() {
-  local repo="$1" owner="$2" workspace_root file paths row tmp candidate
+  local repo="${1:-}" owner="${2:-}" workspace_root file paths row tmp candidate
   workspace_root="$(_workspace_root)" || { printf 'wsown must be run from inside a workspace\n' >&2; return 1; }
   file="$workspace_root/STATUS.md"
   if [[ -z "$owner" ]]; then
@@ -868,7 +936,8 @@ wsown() {
     return 1
   fi
   shift 2
-  paths="${(j:,:)@}"
+  paths=''
+  (( $# == 0 )) || paths="${(j:,:)@}"
   [[ -n "$paths" ]] || paths='*'
   row="| $repo | $owner | $paths |"
   tmp="$file.tmp.$$"
