@@ -698,6 +698,14 @@ wsnew() {
   for template in AGENTS.md WORKSPACE.md DECISIONS.md STATUS.md; do
     _workspace_render_template "$template_dir/$template" "$workspace_root/$template" "$workspace_name" || return 1
   done
+  mkdir -p "$workspace_root/adr" "$workspace_root/kb" || return 1
+  for template in adr/TEMPLATE.md kb/index.md kb/gotchas.md kb/_inbox.md; do
+    if [[ -f "$template_dir/$template" ]]; then
+      _workspace_render_template "$template_dir/$template" "$workspace_root/$template" "$workspace_name" || return 1
+    else
+      printf 'missing workspace template: %s\n' "$template_dir/$template" >&2
+    fi
+  done
 
   cd "$workspace_root"
 }
@@ -807,23 +815,322 @@ wsgo() {
   cd "$workspace_path"
 }
 
+_workspace_table() {
+  local file="$1" section="$2"
+  [[ -f "$file" ]] || return 1
+  awk -v section="$section" '
+    $0 == "## " section { found=1; next }
+    found && /^## / { exit }
+    found && /^\|/ { print }
+    END { if (!found) exit 1 }
+  ' "$file"
+}
+
+_workspace_owner() {
+  local file="$1" repo="$2"
+  [[ -f "$file" ]] || return
+  _workspace_table "$file" Ownership | awk -F '|' -v repo="$repo" '
+    { name=$2; owner=$3; gsub(/^[[:space:]`]+|[[:space:]`]+$/, "", name); gsub(/^[[:space:]`]+|[[:space:]`]+$/, "", owner); if (name == repo) { print owner; exit } }
+  '
+}
+
+_workspace_repos() {
+  local workspace_root="$1" dir repo_root
+  for dir in "$workspace_root"/*(/N); do
+    repo_root="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" || continue
+    [[ "${repo_root:A}" == "${dir:A}" ]] || continue
+    printf '%s\n' "$dir"
+  done
+}
+
+_workspace_lock() {
+  local dir="$1"
+  git -C "$dir" worktree list --porcelain | awk -v path="${dir:A}" '
+    /^worktree / { current=(substr($0, 10) == path) }
+    current && /^locked([[:space:]]|$)/ { print; exit }
+  '
+}
+
+wsown() {
+  local repo="$1" owner="$2" workspace_root file paths row tmp candidate
+  workspace_root="$(_workspace_root)" || { printf 'wsown must be run from inside a workspace\n' >&2; return 1; }
+  file="$workspace_root/STATUS.md"
+  if [[ -z "$owner" ]]; then
+    if [[ ! -f "$file" ]] || ! _workspace_table "$file" Ownership; then
+      printf 'ownership section missing: %s\n' "$file" >&2
+      return 1
+    fi
+    return
+  fi
+  candidate="$workspace_root/$repo"
+  if [[ -z "$repo" || "$repo" == */* || "$repo" == . || "$repo" == .. || ! -d "$candidate" || "${candidate:A:h}" != "$workspace_root" ]]; then
+    printf 'repository must be a directory inside the workspace: %s\n' "$repo" >&2
+    return 1
+  fi
+  shift 2
+  paths="${(j:,:)@}"
+  [[ -n "$paths" ]] || paths='*'
+  row="| $repo | $owner | $paths |"
+  tmp="$file.tmp.$$"
+  if [[ -f "$file" ]]; then
+    awk -F '|' -v repo="$repo" -v row="$row" '
+      FNR == NR {
+        if (/^## Ownership$/) counting=1
+        else if (counting && /^## /) counting=0
+        if (counting && /^\|/) {
+          last_row=FNR
+          name=$2; gsub(/^[[:space:]`]+|[[:space:]`]+$/, "", name)
+          if (name == "repo") has_header=1
+          if (name ~ /^-+$/) has_separator=1
+          if (name != "repo" && name !~ /^-+$/) data_count++
+        }
+        next
+      }
+      function emit() { if (section && !written) { print row; written=1 } }
+      /^## Ownership$/ {
+        section=1; found=1; print
+        if (!has_header) { print ""; print "| repo | owner | paths |"; if (!has_separator) print "|---|---|---|" }
+        if (!last_row) emit()
+        next
+      }
+      section && /^## / { emit(); section=0 }
+      section && /^\|[[:space:]]*repo[[:space:]]*\|/ && !has_separator {
+        print; print "|---|---|---|"
+        if (FNR == last_row) emit()
+        next
+      }
+      section && /^\|/ {
+        name=$2; gsub(/^[[:space:]`]+|[[:space:]`]+$/, "", name)
+        if (name == repo || (data_count == 1 && name ~ /^<.*>$/)) { if (!written) { print row; written=1 }; next }
+      }
+      { print }
+      section && FNR == last_row { emit() }
+      END {
+        if (!found) { print ""; print "## Ownership"; print ""; print "| repo | owner | paths |"; print "|---|---|---|"; print row }
+        else emit()
+      }
+    ' "$file" "$file" > "$tmp" || { rm -f "$tmp"; return 1; }
+  else
+    printf '## Ownership\n\n| repo | owner | paths |\n|---|---|---|\n%s\n' "$row" > "$tmp" || return 1
+  fi
+  mv "$tmp" "$file" || return 1
+  printf '%s\n' "$row"
+}
+
+wslock() {
+  local workspace_root dir owner reason lock failed=0
+  workspace_root="$(_workspace_root)" || { printf 'wslock must be run from inside a workspace\n' >&2; return 1; }
+  for dir in "${(@f)$(_workspace_repos "$workspace_root")}"; do
+    [[ -n "$dir" ]] || continue
+    lock="$(_workspace_lock "$dir")"
+    if [[ -n "$lock" ]]; then
+      printf 'already locked: %s\n' "${dir:t}"
+      continue
+    fi
+    owner="$(_workspace_owner "$workspace_root/STATUS.md" "${dir:t}")"
+    [[ -n "$owner" ]] || owner="$USER"
+    reason="$owner $(date +%Y-%m-%d)"
+    [[ $# -eq 0 ]] || reason="${reason} — $*"
+    if git -C "$dir" worktree lock . --reason "$reason"; then
+      printf '%s: locked\n' "${dir:t}"
+    else
+      printf '%s: lock failed\n' "${dir:t}" >&2
+      failed=1
+    fi
+  done
+  return "$failed"
+}
+
+wsunlock() {
+  local workspace_root dir failed=0
+  workspace_root="$(_workspace_root)" || { printf 'wsunlock must be run from inside a workspace\n' >&2; return 1; }
+  for dir in "${(@f)$(_workspace_repos "$workspace_root")}"; do
+    [[ -n "$dir" ]] || continue
+    if [[ -z "$(_workspace_lock "$dir")" ]]; then
+      printf '%s: not locked\n' "${dir:t}"
+    elif git -C "$dir" worktree unlock .; then
+      printf '%s: unlocked\n' "${dir:t}"
+    else
+      printf '%s: unlock failed\n' "${dir:t}" >&2
+      failed=1
+    fi
+  done
+  return "$failed"
+}
+
+wsadr() {
+  local title="$*" workspace_root dir file number=0 next slug date tmp row safe_row escaped_title
+  workspace_root="$(_workspace_root)" || { printf 'wsadr must be run from inside a workspace\n' >&2; return 1; }
+  [[ -n "$title" ]] || { printf 'usage: wsadr <title>\n' >&2; return 1; }
+  dir="$workspace_root/adr"
+  mkdir -p "$dir" || return 1
+  for file in "$dir"/[0-9][0-9][0-9][0-9]-*.md(N); do
+    next="${file:t}"
+    next="${next%%-*}"
+    (( 10#$next > number )) && number=$(( 10#$next ))
+  done
+  printf -v next '%04d' "$(( number + 1 ))"
+  slug="$(printf '%s' "$title" | LC_ALL=C awk '{ s=tolower($0); gsub(/[^a-z0-9]/, "-", s); gsub(/-+/, "-", s); sub(/^-/, "", s); sub(/-$/, "", s); print s }')"
+  [[ -n "$slug" ]] || slug=untitled
+  file="$dir/$next-$slug.md"
+  date="$(date +%Y-%m-%d)"
+  if [[ -f "$dir/TEMPLATE.md" ]]; then
+    awk -v title="$title" -v date="$date" -v name="$(_workspace_value "$workspace_root" workspace_name)" -v number="$next" '
+      function replace(text, needle, value,    pos, result) {
+        result=""
+        while ((pos=index(text, needle)) > 0) { result=result substr(text, 1, pos-1) value; text=substr(text, pos+length(needle)) }
+        return result text
+      }
+      {
+        line=replace($0, "NNNN", number)
+        line=replace(line, "`<title>`", title)
+        line=replace(line, "`<YYYY-MM-DD>`", date)
+        line=replace(line, "<title>", title)
+        line=replace(line, "<YYYY-MM-DD>", date)
+        line=replace(line, "{{TITLE}}", title)
+        line=replace(line, "{{DATE}}", date)
+        line=replace(line, "{{WORKSPACE_NAME}}", name)
+        print line
+      }
+    ' "$dir/TEMPLATE.md" > "$file" || return 1
+  else
+    printf '# ADR %s: %s\n\n- Status: proposed\n- Date: %s\n- Workspace: %s\n\n## Context\n\n## Options considered\n\n## Decision\n\n## Consequences\n' "$next" "$title" "$date" "$(_workspace_value "$workspace_root" workspace_name)" > "$file" || return 1
+  fi
+  escaped_title="${title//|/\\|}"
+  row="| $date | $escaped_title | [[adr/$next-$slug]] |"
+  safe_row="${row//\\/\\\\}"
+  tmp="$workspace_root/DECISIONS.md.tmp.$$"
+  if [[ -f "$workspace_root/DECISIONS.md" ]]; then
+    awk -v row="$safe_row" '
+      /^\|[[:space:]]*date[[:space:]]*\|/ { header=1; table=1; print; next }
+      table && /^\|---\|---\|---\|/ { separator=1; print; next }
+      table && /^\|[[:space:]]*`?<YYYY-MM-DD>`?[[:space:]]*\|/ { if (!written) { print row; written=1 }; next }
+      table && !/^\|/ { if (!separator) print "|---|---|---|"; if (!written) print row; written=1; table=0 }
+      { print }
+      END { if (!header) { print ""; print "| date | decision | adr |"; print "|---|---|---|"; print row } else if (table) { if (!separator) print "|---|---|---|"; if (!written) print row } }
+    ' "$workspace_root/DECISIONS.md" > "$tmp" || return 1
+  else
+    printf '| date | decision | adr |\n|---|---|---|\n%s\n' "$row" > "$tmp" || return 1
+  fi
+  mv "$tmp" "$workspace_root/DECISIONS.md" || return 1
+  printf '%s\n' "$file"
+}
+
+wsdoctor() {
+  local workspace_root dir repo branch base remote_head ahead merged lock lock_date lock_epoch now_epoch file count page listed branch_name
+  local findings=0
+  local -a listed_repos indexed_pages
+  workspace_root="$(_workspace_root)" || { printf 'wsdoctor must be run from inside a workspace\n' >&2; return 1; }
+  if [[ -f "$workspace_root/WORKSPACE.md" ]]; then
+    listed_repos=("${(@f)$(awk -F '|' '
+      /^## Repositories$/ { section=1; next }
+      section && /^## / { exit }
+      section && /^\|/ { name=$2; gsub(/^[[:space:]`]+|[[:space:]`]+$/, "", name); if (name != "" && name != "repository" && name !~ /^-+$/ && name !~ /^<.*>$/) print name }
+    ' "$workspace_root/WORKSPACE.md")}")
+  fi
+  for repo in "${listed_repos[@]}"; do
+    [[ -n "$repo" ]] || continue
+    if [[ -d "$workspace_root/$repo" ]] && [[ "$(git -C "$workspace_root/$repo" rev-parse --show-toplevel 2>/dev/null)" == "$workspace_root/$repo" ]]; then
+      continue
+    fi
+    printf '%s: listed in WORKSPACE.md but missing on disk; fix: wsadd %s <branch>\n' "$repo" "$repo"
+    findings=1
+  done
+  now_epoch="$(date +%s)"
+  for dir in "${(@f)$(_workspace_repos "$workspace_root")}"; do
+    [[ -n "$dir" ]] || continue
+    repo="${dir:t}"
+    if (( ${listed_repos[(Ie)$repo]} == 0 )); then
+      printf '%s: on disk but not listed in WORKSPACE.md; fix: $EDITOR WORKSPACE.md\n' "$repo"
+      findings=1
+    fi
+    lock="$(_workspace_lock "$dir")"
+    lock_date="$(printf '%s\n' "$lock" | awk 'match($0, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/) { print substr($0, RSTART, RLENGTH) }')"
+    if [[ -n "$lock_date" ]]; then
+      lock_epoch="$(date -j -f '%Y-%m-%d' "$lock_date" +%s 2>/dev/null || date -d "$lock_date" +%s 2>/dev/null)"
+      if [[ -n "$lock_epoch" ]] && (( now_epoch - lock_epoch > 7 * 86400 )); then
+        printf '%s: worktree locked since %s; fix: git -C %s worktree unlock .\n' "$repo" "$lock_date" "$dir"
+        findings=1
+      fi
+    fi
+    remote_head="$(git -C "$dir" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)"
+    if [[ -n "$remote_head" ]]; then
+      base="$remote_head"
+    elif git -C "$dir" show-ref --verify --quiet refs/heads/main; then
+      base=main
+    elif git -C "$dir" show-ref --verify --quiet refs/heads/master; then
+      base=master
+    else
+      base=''
+    fi
+    if [[ -n "$base" ]]; then
+      merged="$(git -C "$dir" branch --merged "$base" --format='%(refname:short)')"
+      for branch in "${(@f)$(git -C "$dir" branch --format='%(refname:short)')}"; do
+        [[ "$branch" == "$base" || "$branch" == "${base#origin/}" ]] && continue
+        ahead="$(git -C "$dir" rev-list --count "$base..$branch" 2>/dev/null)" || continue
+        [[ "$ahead" == 0 ]] || continue
+        if ! printf '%s\n' "$merged" | awk -v branch="$branch" '$0 == branch { found=1 } END { exit !found }'; then
+          printf '%s: branch %s has no commits ahead of %s and is not merged; fix: git -C %s branch -d %s\n' "$repo" "$branch" "$base" "$dir" "$branch"
+          findings=1
+        fi
+      done
+    fi
+  done
+  if [[ -f "$workspace_root/kb/index.md" ]]; then
+    indexed_pages=("${(@f)$(awk '
+      /^\|/ && /\]\([^)]*\.md\)/ { if (match($0, /\]\([^)]*\.md\)/)) { page=substr($0, RSTART+2, RLENGTH-3); print page } }
+    ' "$workspace_root/kb/index.md")}")
+  fi
+  for page in "${indexed_pages[@]}"; do
+    [[ -n "$page" ]] || continue
+    [[ -f "$workspace_root/kb/$page" ]] && continue
+    printf '%s: indexed in kb/index.md but missing; fix: touch kb/%s\n' "$page" "$page"
+    findings=1
+  done
+  for file in "$workspace_root"/kb/*.md(N); do
+    page="${file:t}"
+    if [[ "$page" != index.md ]] && (( ${indexed_pages[(Ie)$page]} == 0 )); then
+      printf '%s: not listed in kb/index.md; fix: $EDITOR kb/index.md\n' "$page"
+      findings=1
+    fi
+    count="$(wc -l < "$file")"
+    if [[ "$page" == index.md ]]; then
+      (( count <= 40 )) || { printf 'kb/index.md: %s lines (budget 40); fix: split kb/index.md\n' "$count"; findings=1; }
+    else
+      (( count <= 150 )) || { printf 'kb/%s: %s lines (budget 150); fix: split kb/%s\n' "$page" "$count" "$page"; findings=1; }
+    fi
+  done
+  if [[ -f "$workspace_root/AGENTS.md" ]]; then
+    count="$(wc -l < "$workspace_root/AGENTS.md")"
+    (( count <= 100 )) || { printf 'AGENTS.md: %s lines (budget 100); fix: split AGENTS.md\n' "$count"; findings=1; }
+  fi
+  if (( findings == 0 )); then
+    printf 'wsdoctor: no findings\n'
+  fi
+  return "$findings"
+}
+
 wsstatus() {
-  local workspace_root dir branch repo_status
-  local -a repo_dirs repo_names repo_branches repo_statuses
+  local workspace_root dir branch repo_status owner lock next_step verification
+  local -a repo_dirs repo_names repo_branches repo_statuses repo_owners repo_locks
 
   workspace_root="$(_workspace_root)" || {
     echo "wsstatus must be run from inside a workspace" >&2
     return 1
   }
 
-  for dir in "$workspace_root"/*(/N); do
-    git -C "$dir" rev-parse --show-toplevel >/dev/null 2>&1 || continue
+  for dir in "${(@f)$(_workspace_repos "$workspace_root")}"; do
+    [[ -n "$dir" ]] || continue
     branch="$(git -C "$dir" branch --show-current)"
     repo_status="$(git -c status.branch=false -C "$dir" status --short)"
     repo_dirs+=("$dir")
     repo_names+=("${dir:t}")
     repo_branches+=("${branch:-(detached)}")
     [[ -n "$repo_status" ]] && repo_statuses+=("modified") || repo_statuses+=("clean")
+    owner="$(_workspace_owner "$workspace_root/STATUS.md" "${dir:t}")"
+    repo_owners+=("${owner:--}")
+    lock="$(_workspace_lock "$dir")"
+    [[ -n "$lock" ]] && repo_locks+=("yes") || repo_locks+=("no")
   done
 
   if (( ${#repo_dirs} == 0 )); then
@@ -833,12 +1140,19 @@ wsstatus() {
 
   printf 'Workspace: %s\n\n' "$(_workspace_value "$workspace_root" workspace_name)"
   {
-    printf 'REPOSITORY\tBRANCH\tSTATUS\n'
+    printf 'REPOSITORY\tBRANCH\tSTATUS\tOWNER\tLOCKED\n'
     local index
     for (( index = 1; index <= ${#repo_dirs}; index++ )); do
-      printf '%s\t%s\t%s\n' "$repo_names[$index]" "$repo_branches[$index]" "$repo_statuses[$index]"
+      printf '%s\t%s\t%s\t%s\t%s\n' "$repo_names[$index]" "$repo_branches[$index]" "$repo_statuses[$index]" "$repo_owners[$index]" "$repo_locks[$index]"
     done
   } | column -t -s $'\t'
+
+  if [[ -f "$workspace_root/STATUS.md" ]]; then
+    next_step="$(awk '/^## Next step$/ { section=1; next } section && /^## / { exit } section && /[^[:space:]]/ { print; exit }' "$workspace_root/STATUS.md")"
+    [[ -z "$next_step" ]] || printf '\nNext step: %s\n' "$next_step"
+    verification="$(_workspace_table "$workspace_root/STATUS.md" Verification)"
+    [[ -z "$verification" ]] || printf '\nVerification\n%s\n' "$verification"
+  fi
 
   local has_details=0
   for (( index = 1; index <= ${#repo_dirs}; index++ )); do
