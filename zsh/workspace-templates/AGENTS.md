@@ -24,6 +24,15 @@ One row per repository in this workspace. An unknown cell is filled the first ti
 - No `kb/` page exceeds 150 lines, `AGENTS.md` 100, `kb/index.md` 40.
 - Run git from the repository directory, never from the workspace root: the root is not a repository, and git there acts on the parent project instead of the repository you meant.
 
+## Workspace tooling
+
+`dothelp ws` has the reference. Inside a workspace:
+
+- Free: `wsstatus`, `wsdoctor`, `wsown`, `wsadr`, `wslock`, `wsunlock`.
+- `wsadd` only once the repository is written into `WORKSPACE.md` and the reason into `STATUS.md`.
+- Never `wsnew` or `wsgo`: they leave this epic.
+- Decisions go through `wsadr`; never write an `adr/` file by hand.
+
 ## Repository map
 
 | repository | what lives there |
