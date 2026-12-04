@@ -1,2 +1,6 @@
+approval_policy = "on-request"
+approvals_reviewer = "auto_review"
+sandbox_mode = "workspace-write"
+
 [tui]
 status_line = ["model", "reasoning", "git-branch", "context-used", "used-tokens"]

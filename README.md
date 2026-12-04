@@ -77,6 +77,7 @@ source ~/.zshrc
 - Links shared agent skills into `~/.agents/skills`, `~/.claude/skills`, and `~/.codex/skills`
 - Links `vscode/settings.json` into both VS Code and Cursor
 - Deep-merges every key from `codex/config.toml` (such as `tui.status_line`) into `~/.codex/config.toml`, leaving machine-local settings, secrets, and Codex's own writes untouched (requires `python3` >= 3.11 for `tomllib`; skipped with a warning otherwise)
+- Sets **Approve for me** as the default for new local Codex sessions, with automatic review of eligible approval requests and the workspace-write sandbox
 - Installs executables from `bin/` into `~/.local/bin`
 - Replaces incorrect symlinks safely
 - Backs up existing real files using a `.backup` suffix
