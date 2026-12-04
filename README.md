@@ -130,7 +130,7 @@ To also apply macOS defaults during bootstrap:
 ./bootstrap.sh --macos
 ```
 
-## Homebrew packages
+## Homebrew Bundle
 
 The current `Brewfile` includes the packages already used by this repo:
 
@@ -143,6 +143,12 @@ The current `Brewfile` includes the packages already used by this repo:
 - `rtk`
 - `ghostty`
 - `font-jetbrains-mono-nerd-font`
+- `bitwarden`
+- `maccy`
+- `tailscale-app`
+- `visual-studio-code`
+
+Homebrew Bundle also installs the official WireGuard app from the Mac App Store. Sign in to the App Store before running setup if you need to install WireGuard.
 
 ## Updating
 
