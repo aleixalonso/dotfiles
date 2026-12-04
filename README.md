@@ -13,9 +13,10 @@ The installer infers link targets from the repository structure instead of using
 Current repo contents:
 
 - `Brewfile` → Homebrew package manifest used during install
+- `Brewfile.apps` → optional macOS apps installed with `--apps`
 - `vscode/settings.json` → shared VS Code-compatible settings linked to both `~/Library/Application Support/Code/User/settings.json` and `~/Library/Application Support/Cursor/User/settings.json`
 - `Library/Application Support/Cursor/User/keybindings.json` → `~/Library/Application Support/Cursor/User/keybindings.json`
-- `bootstrap.sh` → runs the full dotfiles setup
+- `bootstrap.sh` → sets up dotfiles and accepts `--apps` and `--macos`
 - `macos.sh` → applies personal macOS defaults
 - `zsh/.zshenv` → `~/.zshenv`
 - `zsh/.zprofile` → `~/.zprofile`
@@ -118,7 +119,7 @@ Run `hermes skills list` and look for `grill-with-docs`. After pushing skill cha
 
 ## Bootstrap
 
-Run the full setup with:
+Run the base setup with:
 
 ```bash
 ./bootstrap.sh
@@ -128,6 +129,13 @@ To also apply macOS defaults during bootstrap:
 
 ```bash
 ./bootstrap.sh --macos
+```
+
+Add `--apps` to install the desktop apps. You can combine it with `--macos` in either order.
+
+```bash
+./bootstrap.sh --apps
+./bootstrap.sh --apps --macos
 ```
 
 ## Homebrew Bundle
@@ -141,14 +149,9 @@ The current `Brewfile` includes the packages already used by this repo:
 - `fzf`
 - `fnm`
 - `rtk`
-- `ghostty`
 - `font-jetbrains-mono-nerd-font`
-- `bitwarden`
-- `maccy`
-- `tailscale-app`
-- `visual-studio-code`
 
-Homebrew Bundle also installs the official WireGuard app from the Mac App Store. Sign in to the App Store before running setup if you need to install WireGuard.
+With `--apps`, Homebrew Bundle installs Bitwarden, Ghostty, Maccy, Tailscale, and VS Code as casks. It also installs the official WireGuard app from the Mac App Store. Sign in to the App Store before running setup if you need to install WireGuard.
 
 ## Updating
 
@@ -313,7 +316,7 @@ Apply the tracked macOS preferences with:
 ## Notes
 
 - Edit the files in this repo directly and rerun `./install.sh`
-- `bootstrap.sh` is the main entrypoint; it runs `install.sh` and can optionally run `macos.sh`
+- `bootstrap.sh` is the main entry point. Use `--apps` to install desktop apps and `--macos` to apply macOS defaults.
 - Zsh is split by responsibility: `.zshenv` for environment, `.zprofile` for login shell setup, `.zshrc` for interactive shell behavior
 - `~/.zshrc.local` is sourced at the end of `~/.zshrc` if it exists, which is useful for machine-local or company-specific shell functions you do not want to track here
 - Git uses `~/.gitignore_global` for personal global ignores; the repo's own `.gitignore` is only for this repository

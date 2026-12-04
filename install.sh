@@ -136,15 +136,16 @@ setup_homebrew() {
 }
 
 install_brew_bundle() {
-  local brewfile_path="${DOTFILES_DIR}/Brewfile"
+  local brewfile="$1"
+  local brewfile_path="${DOTFILES_DIR}/${brewfile}"
 
   if [[ ! -f "$brewfile_path" ]]; then
     return
   fi
 
-  log "Installing Homebrew packages from Brewfile"
+  log "Installing Homebrew packages from $brewfile"
   "$BREW_BIN" bundle install --no-upgrade --file "$brewfile_path"
-  success "Installed Homebrew packages from Brewfile"
+  success "Installed Homebrew packages from $brewfile"
 
   if grep -q '^brew "fnm"$' "$brewfile_path"; then
     ensure_dir "${HOME}/.local/share/fnm"
@@ -420,13 +421,18 @@ main() {
       link_file "${DOTFILES_DIR}/agents/skills" "${HOME}/.agents/skills"
       return
     fi
-    error "Usage: ./install.sh [--skills-only]"
-    return 1
+    if [[ $# -ne 1 || "$1" != "--apps" ]]; then
+      error "Usage: ./install.sh [--apps | --skills-only]"
+      return 1
+    fi
   fi
 
   setup_homebrew
   ensure_dir "$CONFIG_DIR"
-  install_brew_bundle
+  install_brew_bundle Brewfile
+  if [[ "${1:-}" == "--apps" ]]; then
+    install_brew_bundle Brewfile.apps
+  fi
   setup_fnm
   link_editor_settings
   link_agent_skills

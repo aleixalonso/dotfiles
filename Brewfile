@@ -11,12 +11,5 @@ brew "zellij"
 brew "zsh-autosuggestions"
 brew "zsh-syntax-highlighting"
 
-cask "bitwarden"
 cask "font-jetbrains-mono-nerd-font"
-cask "ghostty"
-cask "maccy"
 cask "ngrok"
-cask "tailscale-app"
-cask "visual-studio-code"
-
-mas "WireGuard", id: 1451685025

@@ -1,0 +1,7 @@
+cask "bitwarden"
+cask "ghostty"
+cask "maccy"
+cask "tailscale-app"
+cask "visual-studio-code"
+
+mas "WireGuard", id: 1451685025
