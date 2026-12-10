@@ -152,7 +152,7 @@ The current `Brewfile` includes the packages already used by this repo:
 - `rtk`
 - `font-jetbrains-mono-nerd-font`
 
-With `--apps`, Homebrew Bundle installs Bitwarden, Ghostty, Maccy, Tailscale, and VS Code as casks. It also installs the official WireGuard app from the Mac App Store. Sign in to the App Store before running setup if you need to install WireGuard.
+With `--apps`, Homebrew Bundle installs AppCleaner, Bitwarden, Ghostty, Maccy, Tailscale, and VS Code as casks. It also installs the official WireGuard app from the Mac App Store. Sign in to the App Store before running setup if you need to install WireGuard.
 
 ## Updating
 

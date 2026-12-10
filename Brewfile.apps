@@ -1,3 +1,4 @@
+cask "appcleaner"
 cask "bitwarden"
 cask "ghostty"
 cask "maccy"
