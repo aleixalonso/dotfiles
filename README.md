@@ -94,6 +94,8 @@ source ~/.zshrc
 
 Use `$real-estate-downloader <listing-url>` to save gallery photos and high-resolution listing screenshots. The default destination is a property folder under `~/Downloads`. Specify a folder or request photos only to narrow the output.
 
+For headless captures on Linux or macOS, follow the [Python and Chromium setup](agents/skills/real-estate-downloader/SKILL.md#choose-the-runtime). On macOS you can also use Safari and Swift. Sites that block headless access may require a browser export.
+
 ### Shared skills on a VPS
 
 Run these commands as the user that runs Hermes, Codex CLI, or OpenCode:
