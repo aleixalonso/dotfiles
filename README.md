@@ -90,6 +90,10 @@ source ~/.zshrc
 - Use `frontend-design` to build a new interface or explore a new visual direction for an existing one.
 - Use `ui-ux-review` to review a project or check a UI change before shipping. The skill uses *Refactoring UI* and Nielsen's usability heuristics to assess visible hierarchy, behavior, and shared design patterns. A review returns prioritized findings. Ask for fixes when you want edits.
 
+### Download a property listing
+
+Use `$real-estate-downloader <listing-url>` to save gallery photos and high-resolution listing screenshots. The default destination is a property folder under `~/Downloads`. Specify a folder or request photos only to narrow the output.
+
 ### Shared skills on a VPS
 
 Run these commands as the user that runs Hermes, Codex CLI, or OpenCode:
