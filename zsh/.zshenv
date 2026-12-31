@@ -14,5 +14,6 @@ path=(
   "${HOMEBREW_PREFIX:+$HOMEBREW_PREFIX/opt/fnm/bin}"
   "$HOME/.cargo/bin"
   "$HOME/.local/bin"
+  "$HOME/.opencode/bin"
   $path
 )
